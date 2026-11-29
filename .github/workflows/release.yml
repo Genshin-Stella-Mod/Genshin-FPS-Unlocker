@@ -1,0 +1,161 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    name: Build packages
+    runs-on: windows-latest
+    timeout-minutes: 30
+    if: github.ref == 'refs/heads/main'
+    environment: release
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read the version
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -oP '(?<=<Version>)[^<]+' "unlockfps_nc/Genshin FPS Unlocker.csproj")
+          tag="v$version"
+          if gh release view "$tag" > /dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "::error::$tag already has a release or a tag - bump <Version> in the project file"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Read the release notes
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./.github/scripts/Get-ReleaseNotes.ps1 -Version $env:VERSION | Set-Content "$env:RUNNER_TEMP\changelog.md" -Encoding utf8NoBOM
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build UnlockerStub
+        uses: ./.github/actions/build-unlocker-stub
+
+      - name: Build packages
+        shell: pwsh
+        env:
+          SNK_BASE64: ${{ secrets.FPS_UNLOCK_SNK }}
+        run: |
+          if (-not $env:SNK_BASE64) { throw 'The FPS_UNLOCK_SNK secret is missing in the release environment' }
+          $key = Join-Path $env:RUNNER_TEMP 'FPS-Unlock.snk'
+          [IO.File]::WriteAllBytes($key, [Convert]::FromBase64String($env:SNK_BASE64))
+          try {
+            New-Item artifacts -ItemType Directory | Out-Null
+            $packages = @(
+              @{ Name = 'genshin-fps-unlocker.selfcontained'; SelfContained = 'true' }
+              @{ Name = 'genshin-fps-unlocker'; SelfContained = 'false' }
+            )
+            foreach ($package in $packages) {
+              $output = Join-Path $env:RUNNER_TEMP $package.Name
+              dotnet publish "unlockfps_nc/Genshin FPS Unlocker.csproj" -c Release -r win-x64 --self-contained $package.SelfContained -o $output "-p:AssemblyOriginatorKeyFile=$key"
+              if ($LASTEXITCODE -ne 0) { throw "Publishing $($package.Name) failed" }
+              if (-not (Test-Path (Join-Path $output 'Genshin FPS Unlock.exe'))) { throw "$($package.Name) has no executable" }
+              Compress-Archive (Join-Path $output '*') "artifacts/$($package.Name).zip" -CompressionLevel Optimal
+            }
+          } finally {
+            Remove-Item $key
+          }
+
+      - name: Write the release description
+        shell: pwsh
+        run: |
+          $dotnet = '[.NET 10](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)'
+          $descriptions = [ordered]@{
+            'genshin-fps-unlocker.selfcontained.zip' = "*If you don't have $dotnet installed, recommended for Linux, larger size due to the built-in .NET Runtime.*"
+            'genshin-fps-unlocker.zip' = "*If you have $dotnet installed, smaller size.*"
+          }
+          $lines = @(
+            '# Changelog'
+            Get-Content "$env:RUNNER_TEMP\changelog.md" -Encoding utf8
+            ''
+            '## Information'
+            'This fork is dedicated to the Stella Mod application. If you want to use this tool, consider installing [Genshin Stella Mod](https://stella.sefinek.net).'
+            ''
+            '## Checksums'
+            foreach ($file in $descriptions.Keys) {
+              ''
+              "### $file"
+              $descriptions[$file]
+              foreach ($algorithm in 'SHA256', 'SHA384', 'SHA512') {
+                ''
+                '<details>'
+                "    <summary>$algorithm</summary>"
+                "    <code>$((Get-FileHash "artifacts/$file" -Algorithm $algorithm).Hash.ToLower())</code>"
+                '</details>'
+              }
+            }
+          )
+          $lines | Set-Content "$env:RUNNER_TEMP\release-notes.md" -Encoding utf8NoBOM
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: artifacts/*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload the release notes
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes.md
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Create draft release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+
+      - name: Download the release notes
+        uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+
+      - name: Create draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: gh release create "$TAG" packages/*.zip --draft --target "$GITHUB_SHA" --title "$TAG" --notes-file release-notes.md --generate-notes

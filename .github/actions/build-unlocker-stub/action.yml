@@ -1,0 +1,15 @@
+name: Build UnlockerStub
+description: Compiles the native stub into unlockfps_nc/Resources, where the C# project embeds it from
+
+runs:
+  using: composite
+  steps:
+    - name: Build UnlockerStub
+      shell: pwsh
+      run: |
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+        if (-not $msbuild) { throw 'MSBuild not found' }
+        & $msbuild UnlockerStub/UnlockerStub.vcxproj /m /nologo /v:minimal /p:Configuration=Release /p:Platform=x64 "/p:SolutionDir=$($PWD.Path -replace '\\', '/')/"
+        if ($LASTEXITCODE -ne 0) { throw "MSBuild exited with code $LASTEXITCODE" }
+        if (-not (Test-Path unlockfps_nc/Resources/UnlockerStub.dll)) { throw 'UnlockerStub.dll was not produced' }

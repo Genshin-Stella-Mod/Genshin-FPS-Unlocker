@@ -167,10 +167,11 @@ public class IpcService(ConfigService configService) : IDisposable
 		var assembly = Assembly.GetExecutingAssembly();
 		using Stream stream = assembly.GetManifestResourceStream("unlockfps_nc.Resources.UnlockerStub.dll")!;
 
-		string filePath = Path.Combine(AppContext.BaseDirectory, "UnlockerStub.dll");
+		string filePath = Path.Combine(Program.DataDir, "UnlockerStub.dll");
 
 		try
 		{
+			Directory.CreateDirectory(Program.DataDir);
 			using var fileStream = new FileStream(filePath, FileMode.Create, FileAccess.Write);
 			stream.CopyTo(fileStream);
 		}

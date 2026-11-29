@@ -9,7 +9,7 @@ namespace unlockfps_nc.Service;
 public class ConfigService
 {
 	private const int CurrentConfigVersion = 1;
-	internal static readonly string ConfigPath = Path.Combine(AppContext.BaseDirectory, "unlocker.config.json");
+	internal static string ConfigPath => Path.Combine(Program.DataDir, "unlocker.config.json");
 	private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 	private readonly Lock _lock = new();
 
@@ -139,6 +139,8 @@ public class ConfigService
 			{
 				Config.LastModified = DateTime.Now;
 				string json = JsonSerializer.Serialize(Config, WriteOptions);
+
+				Directory.CreateDirectory(Program.DataDir);
 
 				bool wasHidden = false;
 				if (File.Exists(ConfigPath))

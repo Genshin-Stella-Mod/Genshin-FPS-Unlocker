@@ -27,8 +27,12 @@ internal static class Program
 	internal static Logger Logger = null!;
 	public static IServiceProvider ServiceProvider { get; private set; } = null!;
 
+	// Where unlocker.config.json and UnlockerStub.dll are written. Stella Mod passes --data-dir because
+	// the directory of the executable may be shared with its other apps or be read-only.
+	internal static string DataDir { get; private set; } = AppContext.BaseDirectory;
+
 	[STAThread]
-	private static void Main()
+	private static void Main(string[] args)
 	{
 		// Prepare NLog
 		LogManagerHelper.Initialize(Path.Combine(AppPath, "NLog.config"), AppName, AppVersion);
@@ -41,6 +45,10 @@ internal static class Program
 			$"* AppVersion: {AppVersion}\n" +
 			$"* AppPath: {AppPath}\n" +
 			$"* AppData: {AppData}");
+
+		int dataDirIndex = Array.IndexOf(args, "--data-dir");
+		if (dataDirIndex >= 0 && dataDirIndex + 1 < args.Length) DataDir = args[dataDirIndex + 1];
+		Logger.Info($"* DataDir: {DataDir}");
 
 		// Set the correct language
 		Logger.Info($"Loaded language from settings: {currentLang}");
@@ -114,6 +122,7 @@ internal static class Program
 				var processInfo = new ProcessStartInfo
 				{
 					FileName = Application.ExecutablePath,
+					Arguments = dataDirIndex >= 0 ? $"--data-dir \"{DataDir.TrimEnd('\\')}\"" : string.Empty,
 					UseShellExecute = true,
 					Verb = "runas"
 				};
