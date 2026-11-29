@@ -20,7 +20,6 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     if: github.ref == 'refs/heads/main'
-    environment: release
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
@@ -62,27 +61,18 @@ jobs:
 
       - name: Build packages
         shell: pwsh
-        env:
-          SNK_BASE64: ${{ secrets.FPS_UNLOCK_SNK }}
         run: |
-          if (-not $env:SNK_BASE64) { throw 'The FPS_UNLOCK_SNK secret is missing in the release environment' }
-          $key = Join-Path $env:RUNNER_TEMP 'FPS-Unlock.snk'
-          [IO.File]::WriteAllBytes($key, [Convert]::FromBase64String($env:SNK_BASE64))
-          try {
-            New-Item artifacts -ItemType Directory | Out-Null
-            $packages = @(
-              @{ Name = 'genshin-fps-unlocker.selfcontained'; SelfContained = 'true' }
-              @{ Name = 'genshin-fps-unlocker'; SelfContained = 'false' }
-            )
-            foreach ($package in $packages) {
-              $output = Join-Path $env:RUNNER_TEMP $package.Name
-              dotnet publish "unlockfps_nc/Genshin FPS Unlocker.csproj" -c Release -r win-x64 --self-contained $package.SelfContained -o $output "-p:AssemblyOriginatorKeyFile=$key"
-              if ($LASTEXITCODE -ne 0) { throw "Publishing $($package.Name) failed" }
-              if (-not (Test-Path (Join-Path $output 'Genshin FPS Unlock.exe'))) { throw "$($package.Name) has no executable" }
-              Compress-Archive (Join-Path $output '*') "artifacts/$($package.Name).zip" -CompressionLevel Optimal
-            }
-          } finally {
-            Remove-Item $key
+          New-Item artifacts -ItemType Directory | Out-Null
+          $packages = @(
+            @{ Name = 'genshin-fps-unlocker.selfcontained'; SelfContained = 'true' }
+            @{ Name = 'genshin-fps-unlocker'; SelfContained = 'false' }
+          )
+          foreach ($package in $packages) {
+            $output = Join-Path $env:RUNNER_TEMP $package.Name
+            dotnet publish "unlockfps_nc/Genshin FPS Unlocker.csproj" -c Release -r win-x64 --self-contained $package.SelfContained -o $output
+            if ($LASTEXITCODE -ne 0) { throw "Publishing $($package.Name) failed" }
+            if (-not (Test-Path (Join-Path $output 'Genshin FPS Unlock.exe'))) { throw "$($package.Name) has no executable" }
+            Compress-Archive (Join-Path $output '*') "artifacts/$($package.Name).zip" -CompressionLevel Optimal
           }
 
       - name: Write the release description

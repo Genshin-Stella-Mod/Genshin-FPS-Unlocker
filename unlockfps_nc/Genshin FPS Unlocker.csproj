@@ -31,9 +31,6 @@
 		<SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
 		<Prefer32Bit>false</Prefer32Bit>
 
-		<SignAssembly>true</SignAssembly>
-		<AssemblyOriginatorKeyFile>D:\Projects\stella\SignAssembly\FPS-Unlock.snk</AssemblyOriginatorKeyFile>
-
 		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 

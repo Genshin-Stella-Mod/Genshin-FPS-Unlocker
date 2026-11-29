@@ -37,4 +37,4 @@ jobs:
         uses: ./.github/actions/build-unlocker-stub
 
       - name: Build
-        run: dotnet build "unlockfps_nc/Genshin FPS Unlocker.csproj" -c Release -p:SignAssembly=false
+        run: dotnet build "unlockfps_nc/Genshin FPS Unlocker.csproj" -c Release
