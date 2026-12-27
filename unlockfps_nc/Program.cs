@@ -130,7 +130,7 @@ internal static class Program
 			}
 			catch (Exception ex)
 			{
-				Logger.Warn(ex, "UAC elevation cancelled or failed");
+				Logger.Warn(ex, "UAC elevation canceled or failed");
 			}
 
 			return;

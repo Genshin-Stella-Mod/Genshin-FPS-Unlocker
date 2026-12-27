@@ -54,7 +54,7 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
 
       - name: Build UnlockerStub
         uses: ./.github/actions/build-unlocker-stub

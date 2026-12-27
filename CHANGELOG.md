@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.3.4.0
+
+1. Reduced the size of both packages by about 26 MB (uncompressed) by removing unused Windows libraries.
+2. Updated the built-in .NET Runtime in the self-contained package to 10.0.16, which includes security fixes.
+3. Updated `Microsoft.Extensions.DependencyInjection` to the latest version.
+
 ## 4.3.3.0
 
 1. **NEW!** Added the `--data-dir` launch argument, which sets where the configuration file and `UnlockerStub.dll` are stored.

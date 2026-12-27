@@ -1,9 +1,5 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
-## What this is
-
 A fork of an FPS-unlock tool for Genshin Impact, maintained for compatibility with [Genshin Stella Mod](https://stella.sefinek.net) (a separate, larger repo: `Genshin-Impact-ReShade`). It has two components in one solution:
 
 - **`unlockfps_nc/`** - C# .NET 10 WinForms app (`Genshin FPS Unlocker.csproj`). The launcher UI: finds/starts the game, manages `unlocker.config.json`, and drives the actual unlock via IPC.
@@ -32,7 +28,7 @@ This is the part that isn't obvious from any single file - it spans `unlockfps_n
 
 ## Config & monitor handling
 
-- `Program.DataDir` holds `unlocker.config.json` and the extracted `UnlockerStub.dll`: the exe directory, or the one given with `--data-dir`. Stella Mod publishes this project into its own application directory (sharing the self-contained runtime) and passes an administrator-only directory.
+- `Program.DataDir` holds `unlocker.config.json` and the extracted `UnlockerStub.dll`: the exe directory, or the one given with `--data-dir`. Stella Mod ships the self-contained GitHub release in its `data\dependencies\unlocker` directory and passes that administrator-only directory.
 - Config is a flat JSON file in that directory (`unlocker.config.json`, model in `Model/Config.cs`), owned by `Service/ConfigService.cs` (load → `Sanitize()` clamps → registry game-path fallback → first-run init or version migration → `Save()`).
 - Monitors are identified by a **stable device ID** (`MonitorUtils.GetDeviceId`, derived from `EnumDisplayDevices`/registry EDID), not by list position - list order can change when displays are unplugged/reconnected or a docking station is used. `MonitorUtils.ResolveMonitorIndex` matches by ID first, then falls back to the stored `MonitorNum` position, then to index 0. `Screen[]` arrays are always ordered primary-first via `MonitorUtils.GetOrderedScreens()`.
 - An empty `MonitorId` means "let the game pick" (shown in Settings as `"-- Not selected --"`); `ProcessService.BuildCommandLine` only appends `-monitor <n>` when `MonitorId` is set.
