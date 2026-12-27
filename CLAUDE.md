@@ -1,4 +1,4 @@
-# CLAUDE.md
+# Development notes
 
 A fork of an FPS-unlock tool for Genshin Impact, maintained for compatibility with [Genshin Stella Mod](https://stella.sefinek.net) (a separate, larger repo: `Genshin-Impact-ReShade`). It has two components in one solution:
 
@@ -11,20 +11,20 @@ Both projects live in `unlockfps_nc.slnx` (open via `OPEN THE SOLUTION.cmd` or V
 
 - Open the whole solution: `unlockfps_nc.slnx` in Visual Studio 2026.
 - Build/check the C# app only: `dotnet build "unlockfps_nc/Genshin FPS Unlocker.csproj" -c Debug` (or `Release`) from the repo root.
-- **Never launch the built app yourself** (`dotnet run`, running the exe, etc.) to test changes - it requires administrator elevation and will spawn/attach to a live Genshin Impact process. Ask the user to run it if manual verification is needed.
 - Full release build (both projects + packaging): `Build.cmd`, Windows-only, requires `7z` on PATH. It publishes self-contained and framework-dependent `win-x64` builds, zips them into `Upload/`, and regenerates `Upload/CHECKSUMS.md`. It expects `UnlockerStub.dll` to already be built and present under `unlockfps_nc\Resources\`.
 - `UnlockerStub` normally builds via MSBuild/Visual Studio (`UnlockerStub.vcxproj`, x64). A `GNUmakefile` also exists for a mingw-w64 cross-build (`x86_64-w64-mingw32-g++`), but it only compiles `dllmain.cpp` - it doesn't include `Utils.cpp`/`Zydis.c`, so treat it as a secondary/incomplete path, not the source of truth.
-- **No test suite** exists in this repo. Verify changes with `dotnet build` and manual reasoning; there's nothing to "run the tests" with.
+- **No test suite** exists in this repo.
 - CI: `build.yml` compiles the stub and the app on pushes to `main` and on pull requests. `release.yml` is run by hand from `main`: it takes `<Version>` from the project file, requires a `## <Version>` section in `CHANGELOG.md`, and creates a **draft** release with both zips and their checksums. Auto Assign runs on `pull_request_target` and must never check out the PR's code.
+
 ## Architecture: how the unlock actually works
 
 This is the part that isn't obvious from any single file - it spans `unlockfps_nc/Service/IpcService.cs` and `UnlockerStub/dllmain.cpp`:
 
-1. **Injection is a classic global hook, not `CreateRemoteThread`/manual mapping.** `IpcService.StartAsync` calls `LoadLibrary` on `UnlockerStub.dll` **in the launcher's own process** (just to get a valid `HMODULE` + the address of its exported `WndProc`), finds the game's window/thread, then calls `SetWindowsHookEx(WH_GETMESSAGE, ..., hMod: thatModule, dwThreadId: gameThreadId)` and immediately fires a `PostThreadMessage` at that thread. Windows itself injects the DLL into the *game* process as a side effect of installing a hook with a module handle targeting another process's thread; the dummy posted message is what makes the hook (and thus `DllMain`) actually run inside the game.
-2. **Communication is a fixed-name shared memory block**, not sockets/pipes: `Global\2DE95FDC-6AB7-4593-BFE6-760DD4AB422B`, a small `IpcData`/`IPCData` struct (status, target framerate, power-save flag, mobile-UI flag). The layout is duplicated by hand on both sides (`IpcService.cs` and `dllmain.cpp`) - **if you change one side's struct, you must mirror the change on the other side and keep field order/size/`Pack`/`align` identical**, or IPC silently desyncs.
+1. **Injection is a classic global hook, not `CreateRemoteThread`/manual mapping.** `IpcService.StartAsync` calls `LoadLibrary` on `UnlockerStub.dll` **in the launcher's own process** (just to get a valid `HMODULE` + the address of its exported `WndProc`), takes the thread of the game's Unity window, then calls `SetWindowsHookEx(WH_GETMESSAGE, ..., hMod: thatModule, dwThreadId: gameThreadId)` and immediately fires a `PostThreadMessage` at that thread. Windows itself injects the DLL into the *game* process as a side effect of installing a hook with a module handle targeting another process's thread; the dummy posted message is what makes the hook (and thus `DllMain`) actually run inside the game.
+2. **Communication is a fixed-name shared memory block**, not sockets/pipes: `Global\2DE95FDC-6AB7-4593-BFE6-760DD4AB422B`, holding the `IPCData` struct from `dllmain.cpp` (status, target framerate, power-save flag, mobile-UI flag). `IpcService.cs` writes the fields one by one through hardcoded `*Offset` constants - **if you change the struct, update the offsets (and the other way around)**, or IPC silently desyncs. The status belongs to the stub: `Update()` must never overwrite it, because the stub is pinned in the game and `Ready` is the only way a restarted unlocker can recognize it.
 3. **Inside the game process** (`dllmain.cpp::ThreadProc`), the stub locates the game's `il2cpp` PE section and byte-pattern-scans it (via the vendored Zydis disassembler, `Zydis.c`/`Zydis.h`) to find the live frame-rate variable's address. This is why unlock can break on game updates - the byte patterns are Genshin-version-specific and surface as an "outdated pattern" error box when they no longer match.
 4. **The FPS unlock is a live poll loop**, not a one-shot patch: every 62ms the stub reads the desired FPS from shared memory and writes it directly to the discovered game-memory address, clamped to `[10, 1000]`. Power-save mode force-clamps to 10 FPS while the game window isn't foreground. The C# side polls/writes to the same shared memory on the same 62ms cadence (`ProcessService.UnlockerPoll`), and pushes config changes into it via `IpcService.Update()`.
-5. Mobile-UI toggling (`UseMobileUI`) is a separate, self-removing x64 hook: `InstallHook` builds a trampoline over a pattern-scanned function, `HookProc` runs once (using Zydis to walk instructions and find a register offset), flips the target, then uninstalls itself and restores the original bytes.
+5. Mobile-UI toggling (`UseMobileUI`) is a separate, self-removing x64 hook: `InstallHook` builds a trampoline over a pattern-scanned function, `HookProc` runs once on a game thread, calls the pattern-scanned `ChangeMobileUI` with a fake object whose fields point at zeroed memory, then uninstalls itself and restores the original bytes. It is installed from its own thread, so that a failure (and its blocking error box) never stops the FPS loop.
 
 ## Config & monitor handling
 

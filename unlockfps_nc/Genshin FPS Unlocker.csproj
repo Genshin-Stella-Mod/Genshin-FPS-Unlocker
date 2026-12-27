@@ -17,8 +17,7 @@
 
 		<Company>Sefinek</Company>
 		<Product>Genshin Impact FPS Unlock</Product>
-		<Title>Genshin FPS Unlock</Title>
-		<FileDescription>Safe tool that allows you to unlock the 60 FPS limit in Genshin Impact.</FileDescription>
+		<Description>Safe tool that allows you to unlock the 60 FPS limit in Genshin Impact.</Description>
 		<Copyright>© 2021–Present 34736384, 2022–2026 Sefinek. Licensed under MIT</Copyright>
 		<Authors>Sefinek;34736384</Authors>
 		<NeutralLanguage>en-US</NeutralLanguage>
@@ -28,20 +27,16 @@
 		<FileVersion>$(Version)</FileVersion>
 
 		<PlatformTarget>x64</PlatformTarget>
-		<Prefer32Bit>false</Prefer32Bit>
-
 		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-
-		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	</PropertyGroup>
 
-	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
-		<IsPublishable>false</IsPublishable>
+	<PropertyGroup Condition="'$(Configuration)' == 'Debug'">
 		<DebugType>portable</DebugType>
+		<IsPublishable>false</IsPublishable>
 	</PropertyGroup>
 
-	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
+	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
 		<DebugType>embedded</DebugType>
 	</PropertyGroup>
 
@@ -51,25 +46,11 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<EmbeddedResource Include="Resources\UnlockerStub.dll" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<None Include="../LICENSE" Link="LICENSE">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-		<None Include="../README.md" Link="README.md">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-		<None Include="Genshin Stella Mod - The best and safest mod for Genshin Impact.url">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-		<None Update="NLog.config">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-		<None Update="unlocker.config.example.json">
-		  <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
+		<None Include="..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\README.md" Link="README.md" CopyToOutputDirectory="PreserveNewest" />
+		<None Update="Genshin Stella Mod - The best and safest mod for Genshin Impact.url" CopyToOutputDirectory="PreserveNewest" />
+		<None Update="NLog.config" CopyToOutputDirectory="PreserveNewest" />
+		<None Update="unlocker.config.example.json" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -86,6 +67,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<EmbeddedResource Include="Resources\UnlockerStub.dll" />
 		<EmbeddedResource Update="Properties\ImageResources.resx">
 			<Generator>ResXFileCodeGenerator</Generator>
 			<LastGenOutput>ImageResources.Designer.cs</LastGenOutput>
